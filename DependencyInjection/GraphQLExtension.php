@@ -2,10 +2,16 @@
 
 namespace Youshido\GraphQLBundle\DependencyInjection;
 
+use Psr\Container\ContainerInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Extension\Extension;
+use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
+use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Contracts\Service\ServiceSubscriberInterface;
+use Youshido\GraphQLBundle\DependencyInjection\Compiler\GraphQlServiceSubscribersPass;
 
 /**
  * This is the class that loads and manages your bundle configuration
@@ -48,6 +54,41 @@ class GraphQLExtension extends Extension
 
         $loader = new YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
         $loader->load('services.yaml');
+
+        foreach ($this->config['service_subscribers'] as $source) {
+            $this->registerServiceSubscribers($container, $source['namespace'], $source['resource']);
+        }
+    }
+
+    /**
+     * Registers a placeholder definition for every concrete class of the given
+     * PSR-4 location implementing ServiceSubscriberInterface, so that Symfony
+     * builds the service locator matching its getSubscribedServices() method.
+     *
+     * @see GraphQlServiceSubscribersPass
+     */
+    private function registerServiceSubscribers(ContainerBuilder $container, string $namespace, string $resource): void
+    {
+        // Classes are discovered in a throwaway builder: ids of the main container must stay untouched
+        $discovery = new ContainerBuilder();
+        (new PhpFileLoader($discovery, new FileLocator()))->registerClasses(new Definition(), $namespace, $resource);
+
+        foreach ($discovery->getResources() as $discoveryResource) {
+            $container->addResource($discoveryResource);
+        }
+
+        foreach (array_keys($discovery->getDefinitions()) as $class) {
+            if (!is_subclass_of($class, ServiceSubscriberInterface::class) || (new \ReflectionClass($class))->isAbstract()) {
+                continue;
+            }
+
+            // Symfony swaps this reference for the one of the locator dedicated to the subscriber
+            $container->register(GraphQlServiceSubscribersPass::TAG . '.' . $class, $class)
+                ->setProperty(GraphQlServiceSubscribersPass::LOCATOR_PROPERTY, new Reference(ContainerInterface::class))
+                ->setAutowired(true)
+                ->addTag('container.service_subscriber')
+                ->addTag(GraphQlServiceSubscribersPass::TAG);
+        }
     }
 
     private function getDefaultHeaders()

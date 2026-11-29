@@ -16,6 +16,8 @@ use Youshido\GraphQL\Parser\Ast\Query as AstQuery;
 use Youshido\GraphQL\Type\TypeService;
 use Youshido\GraphQL\Exception\ResolveException;
 use Youshido\GraphQLBundle\DependencyInjection\ContainerAwareInterface;
+use Youshido\GraphQLBundle\Execution\Container\ScopedContainer;
+use Youshido\GraphQLBundle\Execution\Container\SymfonyContainer;
 use Youshido\GraphQLBundle\Event\ResolveEvent;
 use Youshido\GraphQLBundle\Security\Manager\SecurityManagerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -31,6 +33,9 @@ class Processor extends BaseProcessor
 
     /** @var EventDispatcherInterface */
     private $eventDispatcher;
+
+    /** @var \WeakMap<FieldInterface, class-string|false>|null */
+    private ?\WeakMap $resolverClasses = null;
 
     /**
      * Constructor.
@@ -90,12 +95,20 @@ class Processor extends BaseProcessor
         $resolveInfo = $this->createResolveInfo($field, $astFields);
         $this->assertClientHasFieldAccess($resolveInfo);
 
+        $container = $this->executionContext->getContainer();
+
+        // Resolvers declared by a service subscriber only see the services it subscribed to
+        $resolverClass = $this->getResolverClass($field);
+        if (null !== $resolverClass && null !== $scopedContainer = $this->getScopedContainer($container, $resolverClass)) {
+            $resolveInfo->setContainer($scopedContainer);
+        }
+
         // Also check the legacy Symfony interface (removed in Symfony 7.0) by name for BC
         if ($field instanceof ContainerAwareInterface
             || in_array('Symfony\Component\DependencyInjection\ContainerAwareInterface', class_implements($field), true)
         ) {
             /** @var $field ContainerAwareInterface */
-            $field->setContainer($this->executionContext->getContainer()->getSymfonyContainer());
+            $field->setContainer($this->getScopedContainer($container, $field::class) ?? $container->getSymfonyContainer());
         }
 
         if (($field instanceof AbstractField) && ($resolveFunc = $field->getConfig()->getResolveFunction())) {
@@ -145,6 +158,40 @@ class Processor extends BaseProcessor
         }
     }
 
+
+    /**
+     * Returns the class declaring the resolver of the given field: the field
+     * itself when it has a resolve() method, the type (or field) in which the
+     * resolve closure of an inline field has been written otherwise.
+     */
+    private function getResolverClass(FieldInterface $field): ?string
+    {
+        $this->resolverClasses ??= new \WeakMap();
+
+        if (!isset($this->resolverClasses[$field])) {
+            $resolveFunc = $field instanceof AbstractField ? $field->getConfig()->getResolveFunction() : null;
+
+            if ($resolveFunc instanceof \Closure) {
+                $owner = (new \ReflectionFunction($resolveFunc))->getClosureThis();
+            } elseif (is_array($resolveFunc) && is_object($resolveFunc[0] ?? null)) {
+                $owner = $resolveFunc[0];
+            } elseif (null === $resolveFunc && !$field instanceof Field) {
+                $owner = $field;
+            } else {
+                $owner = null;
+            }
+
+            // false is stored for resolvers without owner, as isset() does not tell null apart
+            $this->resolverClasses[$field] = null !== $owner ? $owner::class : false;
+        }
+
+        return $this->resolverClasses[$field] ?: null;
+    }
+
+    private function getScopedContainer(mixed $container, string $class): ?ScopedContainer
+    {
+        return $container instanceof SymfonyContainer ? $container->getScopedContainer($class) : null;
+    }
 
     private function isServiceReference($resolveFunc)
     {

@@ -18,6 +18,7 @@ This bundle provides you with:
  * [Installation](#installation)
  * [Symfony features included](#symfony-features-included)
     * [AbstractContainerAwareField class](#class-abstractcontainerawarefield)
+    * [Service subscribers](#service-subscribers)
     * [Service method as callable](#service-method-as-callable)
     * [Security](#security)
  * [Documentation](#documentation)
@@ -118,6 +119,41 @@ class RootDirField extends AbstractContainerAwareField
         return 'rootDir';
     }
 ```
+
+### Service subscribers:
+Fields and types are instantiated by the schema, not by the container, so they cannot use constructor injection.
+Instead of fetching public services from the whole container, a field or a type can declare the services it needs
+by implementing Symfony's `ServiceSubscriberInterface`. It then receives a container restricted to those services,
+which can stay private and are validated when the container is compiled.
+
+Tell the bundle where to look for subscribers:
+```yaml
+graphql:
+    service_subscribers:
+        - { namespace: 'App\GraphQL\', resource: '%kernel.project_dir%/src/GraphQL' }
+```
+
+```php
+class RootDirField extends AbstractContainerAwareField implements ServiceSubscriberInterface
+{
+    public static function getSubscribedServices(): array
+    {
+        return [
+            Filesystem::class,
+            'router' => RouterInterface::class, // the key is the id passed to get()
+        ];
+    }
+
+    public function resolve($value, array $args, ResolveInfo $info): mixed
+    {
+        // $this->container and $info->getContainer() both return the restricted container
+        return $this->container->get(Filesystem::class)->exists($this->container->getParameter('kernel.project_dir'));
+    }
+}
+```
+
+In a type, resolvers written as non-static closures get the restricted container from `$info->getContainer()`.
+Classes which do not implement the interface keep receiving the whole container.
 
 ### Service method as callable:
 Ability to pass service method as resolve callable:
