@@ -7,6 +7,7 @@ use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 use Youshido\GraphQLBundle\DependencyInjection\Compiler\GraphQlCompilerPass;
+use Youshido\GraphQLBundle\DependencyInjection\Compiler\GraphQlServiceSubscribersPass;
 use Youshido\GraphQLBundle\DependencyInjection\Compiler\RegisterGraphQlListenersPass;
 use Youshido\GraphQLBundle\DependencyInjection\GraphQLExtension;
 
@@ -18,6 +19,7 @@ class GraphQLBundle extends Bundle
 
         $container->addCompilerPass(new GraphQlCompilerPass());
         $container->addCompilerPass(new RegisterGraphQlListenersPass(), PassConfig::TYPE_BEFORE_REMOVING);
+        $container->addCompilerPass(new GraphQlServiceSubscribersPass(), PassConfig::TYPE_BEFORE_REMOVING);
     }
 
 

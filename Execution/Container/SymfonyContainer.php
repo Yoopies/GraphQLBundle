@@ -9,6 +9,8 @@
 namespace Youshido\GraphQLBundle\Execution\Container;
 
 
+use Psr\Container\ContainerInterface as PsrContainerInterface;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Youshido\GraphQL\Execution\Container\ContainerInterface;
 use Youshido\GraphQLBundle\DependencyInjection\ContainerAwareInterface;
 use Youshido\GraphQLBundle\DependencyInjection\ContainerAwareTrait;
@@ -16,6 +18,13 @@ use Youshido\GraphQLBundle\DependencyInjection\ContainerAwareTrait;
 class SymfonyContainer implements ContainerInterface, ContainerAwareInterface
 {
     use ContainerAwareTrait;
+
+    private ?PsrContainerInterface $subscriberLocators = null;
+
+    private ?ParameterBagInterface $parameterBag = null;
+
+    /** @var array<class-string, ScopedContainer|null> */
+    private array $scopedContainers = [];
 
     public function get($id)
     {
@@ -66,6 +75,31 @@ class SymfonyContainer implements ContainerInterface, ContainerAwareInterface
     public function getSymfonyContainer()
     {
         return $this->container;
+    }
+
+    /**
+     * @param PsrContainerInterface $locators service locators indexed by service subscriber class name
+     */
+    public function setServiceSubscriberLocators(PsrContainerInterface $locators, ParameterBagInterface $parameterBag): void
+    {
+        $this->subscriberLocators = $locators;
+        $this->parameterBag       = $parameterBag;
+        $this->scopedContainers   = [];
+    }
+
+    /**
+     * Returns the container restricted to the services subscribed by the given
+     * class, or null when the class is not a registered service subscriber.
+     */
+    public function getScopedContainer(string $class): ?ScopedContainer
+    {
+        if (!array_key_exists($class, $this->scopedContainers)) {
+            $this->scopedContainers[$class] = null !== $this->subscriberLocators && $this->subscriberLocators->has($class)
+                ? new ScopedContainer($this->subscriberLocators->get($class), $this->parameterBag)
+                : null;
+        }
+
+        return $this->scopedContainers[$class];
     }
 
 }
