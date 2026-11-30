@@ -20,15 +20,11 @@ use Youshido\GraphQLBundle\Execution\Processor;
 
 class GraphQLController extends AbstractController
 {
-    private RequestStack $requestStack;
-    private ParameterBagInterface $parameters;
-    private ContainerInterface $serviceContainer;
-
-    public function __construct(RequestStack $requestStack, ParameterBagInterface $parameters, ContainerInterface $serviceContainer)
-    {
-        $this->requestStack = $requestStack;
-        $this->parameters = $parameters;
-        $this->serviceContainer = $serviceContainer;
+    public function __construct(
+        private readonly RequestStack $requestStack,
+        private readonly ParameterBagInterface $parameters,
+        private readonly ContainerInterface $serviceContainer,
+    ) {
     }
     /**
      * @throws \Exception
@@ -48,7 +44,7 @@ class GraphQLController extends AbstractController
             );
         }
 
-        if ($this->requestStack->getCurrentRequest()->getMethod() == 'OPTIONS') {
+        if ($this->requestStack->getCurrentRequest()->getMethod() === 'OPTIONS') {
             return $this->createEmptyResponse();
         }
 
@@ -62,9 +58,7 @@ class GraphQLController extends AbstractController
             );
         }
 
-        $queryResponses = array_map(function($queryData) {
-            return $this->executeQuery($queryData['query'], $queryData['variables']);
-        }, $queries);
+        $queryResponses = array_map(fn ($queryData) => $this->executeQuery($queryData['query'], $queryData['variables']), $queries);
 
         $response = new JsonResponse($isMultiQueryRequest ? $queryResponses : $queryResponses[0], 200, $this->parameters->get('graphql.response.headers'));
 
@@ -131,7 +125,7 @@ class GraphQLController extends AbstractController
                         throw new BadRequestHttpException('Invalid GraphQL request payload.');
                     }
 
-                    $query = isset($queryParams['query']) ? $queryParams['query'] : $query;
+                    $query = $queryParams['query'] ?? $query;
 
                     if (isset($queryParams['variables'])) {
                         if (is_string($queryParams['variables'])) {
@@ -217,7 +211,7 @@ class GraphQLController extends AbstractController
     {
         $serviceName = $this->parameters->get('graphql.schema_service');
 
-        if (null !== $serviceName && substr($serviceName, 0, 1) === '@') {
+        if (null !== $serviceName && str_starts_with($serviceName, '@')) {
             return substr($serviceName, 1, strlen($serviceName) - 1);
         }
 

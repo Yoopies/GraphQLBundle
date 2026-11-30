@@ -22,12 +22,9 @@ class GraphQLBundle extends Bundle
         $container->addCompilerPass(new GraphQlServiceSubscribersPass(), PassConfig::TYPE_BEFORE_REMOVING);
     }
 
-
     public function getContainerExtension(): ?ExtensionInterface
     {
-        if (null === $this->extension) {
-            $this->extension = new GraphQLExtension();
-        }
+        $this->extension ??= new GraphQLExtension();
 
         return $this->extension;
     }

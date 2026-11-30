@@ -20,7 +20,7 @@ use Youshido\GraphQLBundle\DependencyInjection\Compiler\GraphQlServiceSubscriber
  */
 class GraphQLExtension extends Extension
 {
-    private $config = [];
+    private array $config = [];
 
     /**
      * {@inheritdoc}
@@ -51,7 +51,6 @@ class GraphQLExtension extends Extension
         $container->setParameter('graphql.security.black_list', $this->config['security']['black_list']);
         $container->setParameter('graphql.security.white_list', $this->config['security']['white_list']);
 
-
         $loader = new YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
         $loader->load('services.yaml');
 
@@ -71,14 +70,14 @@ class GraphQLExtension extends Extension
     {
         // Classes are discovered in a throwaway builder: ids of the main container must stay untouched
         $discovery = new ContainerBuilder();
-        (new PhpFileLoader($discovery, new FileLocator()))->registerClasses(new Definition(), $namespace, $resource);
+        new PhpFileLoader($discovery, new FileLocator())->registerClasses(new Definition(), $namespace, $resource);
 
         foreach ($discovery->getResources() as $discoveryResource) {
             $container->addResource($discoveryResource);
         }
 
         foreach (array_keys($discovery->getDefinitions()) as $class) {
-            if (!is_subclass_of($class, ServiceSubscriberInterface::class) || (new \ReflectionClass($class))->isAbstract()) {
+            if (!is_subclass_of($class, ServiceSubscriberInterface::class) || new \ReflectionClass($class)->isAbstract()) {
                 continue;
             }
 
