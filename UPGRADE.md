@@ -1,3 +1,20 @@
+# Upgrade to PHP 8.4 / Symfony ^6.4 || ^7.0 || ^8.0
+
+## Dependencies
+
+- `php`: `>=8.2` → `>=8.4`
+- `symfony/*`: `^6.4 || ^7.0` → `^6.4 || ^7.0 || ^8.0`
+- `youshido/graphql`: `^2.2` → `^2.2 || ^3.0`
+- `symfony/framework-bundle`, `symfony/security-core` and `psr/log` are now declared as runtime requirements:
+  the bundle already used them without requiring them
+
+## Behavior changes
+
+- `BlacklistVoter::voteOnAttribute()` and `WhitelistVoter::voteOnAttribute()` accept the `?Vote $vote` argument
+  required by Symfony 8. Classes overriding these methods must add it too.
+
+Projects still on PHP 8.2 or 8.3 must stay on v3.x.
+
 # Upgrade to Symfony ^6.4 || ^7.0
 
 ## Dependencies

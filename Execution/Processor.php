@@ -111,7 +111,8 @@ class Processor extends BaseProcessor
             $field->setContainer($this->getScopedContainer($container, $field::class) ?? $container->getSymfonyContainer());
         }
 
-        if (($field instanceof AbstractField) && ($resolveFunc = $field->getConfig()->getResolveFunction())) {
+        // Read from the raw config: a "['@service', 'method']" reference is not a PHP callable
+        if (($field instanceof AbstractField) && ($resolveFunc = $field->getConfig()->get('resolve'))) {
             if ($this->isServiceReference($resolveFunc)) {
                 $service = substr($resolveFunc[0], 1);
                 $method  = $resolveFunc[1];
@@ -169,7 +170,7 @@ class Processor extends BaseProcessor
         $this->resolverClasses ??= new \WeakMap();
 
         if (!isset($this->resolverClasses[$field])) {
-            $resolveFunc = $field instanceof AbstractField ? $field->getConfig()->getResolveFunction() : null;
+            $resolveFunc = $field instanceof AbstractField ? $field->getConfig()->get('resolve') : null;
 
             if ($resolveFunc instanceof \Closure) {
                 $owner = (new \ReflectionFunction($resolveFunc))->getClosureThis();
