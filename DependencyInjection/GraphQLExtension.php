@@ -57,6 +57,10 @@ class GraphQLExtension extends Extension
         foreach ($this->config['service_subscribers'] as $source) {
             $this->registerServiceSubscribers($container, $source['namespace'], $source['resource']);
         }
+
+        if ($this->config['service_subscribers']) {
+            $this->registerServiceSubscriber($container, CommonServiceSubscriber::class);
+        }
     }
 
     /**
@@ -81,13 +85,18 @@ class GraphQLExtension extends Extension
                 continue;
             }
 
-            // Symfony swaps this reference for the one of the locator dedicated to the subscriber
-            $container->register(GraphQlServiceSubscribersPass::TAG . '.' . $class, $class)
-                ->setProperty(GraphQlServiceSubscribersPass::LOCATOR_PROPERTY, new Reference(ContainerInterface::class))
-                ->setAutowired(true)
-                ->addTag('container.service_subscriber')
-                ->addTag(GraphQlServiceSubscribersPass::TAG);
+            $this->registerServiceSubscriber($container, $class);
         }
+    }
+
+    private function registerServiceSubscriber(ContainerBuilder $container, string $class): void
+    {
+        // Symfony swaps this reference for the one of the locator dedicated to the subscriber
+        $container->register(GraphQlServiceSubscribersPass::TAG . '.' . $class, $class)
+            ->setProperty(GraphQlServiceSubscribersPass::LOCATOR_PROPERTY, new Reference(ContainerInterface::class))
+            ->setAutowired(true)
+            ->addTag('container.service_subscriber')
+            ->addTag(GraphQlServiceSubscribersPass::TAG);
     }
 
     private function getDefaultHeaders()

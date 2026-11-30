@@ -78,6 +78,17 @@ class ServiceSubscribersTest extends TestCase
         );
     }
 
+    public function testCommonServicesAreAvailableWithoutSubscription(): void
+    {
+        $this->assertSame(
+            ['data' => [
+                'common'   => 'common / same container / scoped',
+                'greeting' => ['common' => RequestStack::class],
+            ]],
+            $this->query('{ common greeting { common } }')
+        );
+    }
+
     public function testServiceMethodCanBeUsedAsResolver(): void
     {
         $this->assertSame(
@@ -136,6 +147,7 @@ class ServiceSubscribersTest extends TestCase
 
         $container->register('parameter_bag', ContainerBag::class)->addArgument(new Reference('service_container'));
         $container->register('request_stack', RequestStack::class);
+        $container->setAlias(RequestStack::class, 'request_stack');
         // Registered by FrameworkBundle in a real application, needed by the bundle controllers
         $container->setAlias(ContainerInterface::class, 'service_container');
         $container->register('security.authorization_checker', \stdClass::class);

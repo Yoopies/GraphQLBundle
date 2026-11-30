@@ -10,7 +10,10 @@ use Youshido\GraphQL\Execution\Container\ContainerInterface;
 
 /**
  * Container handed to a field or type implementing ServiceSubscriberInterface:
- * it only knows the services returned by its getSubscribedServices() method.
+ * it only knows the services returned by its getSubscribedServices() method,
+ * plus the ones common to every subscriber.
+ *
+ * @see \Youshido\GraphQLBundle\DependencyInjection\CommonServiceSubscriber
  *
  * It implements both the GraphQL library and the Symfony container interfaces
  * so existing "$this->container->get()" and "$info->getContainer()->get()"
@@ -21,11 +24,17 @@ class ScopedContainer implements ContainerInterface, SymfonyContainerInterface
     public function __construct(
         private readonly PsrContainerInterface $locator,
         private readonly ParameterBagInterface $parameterBag,
+        private readonly ?PsrContainerInterface $commonLocator = null,
     ) {
     }
 
     public function get($id, int $invalidBehavior = self::EXCEPTION_ON_INVALID_REFERENCE): ?object
     {
+        // The services a class subscribes to take precedence over the common ones
+        if (!$this->locator->has($id) && true === $this->commonLocator?->has($id)) {
+            return $this->commonLocator->get($id);
+        }
+
         if (self::EXCEPTION_ON_INVALID_REFERENCE !== $invalidBehavior && !$this->locator->has($id)) {
             return null;
         }
@@ -35,7 +44,7 @@ class ScopedContainer implements ContainerInterface, SymfonyContainerInterface
 
     public function has($id): bool
     {
-        return $this->locator->has($id);
+        return $this->locator->has($id) || true === $this->commonLocator?->has($id);
     }
 
     public function set($id, $value): void
@@ -50,7 +59,7 @@ class ScopedContainer implements ContainerInterface, SymfonyContainerInterface
 
     public function initialized($id): bool
     {
-        return $this->locator->has($id);
+        return $this->has($id);
     }
 
     public function getParameter($name): array|bool|string|int|float|\UnitEnum|null

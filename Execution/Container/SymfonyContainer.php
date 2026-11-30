@@ -12,6 +12,7 @@ namespace Youshido\GraphQLBundle\Execution\Container;
 use Psr\Container\ContainerInterface as PsrContainerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Youshido\GraphQL\Execution\Container\ContainerInterface;
+use Youshido\GraphQLBundle\DependencyInjection\CommonServiceSubscriber;
 use Youshido\GraphQLBundle\DependencyInjection\ContainerAwareInterface;
 use Youshido\GraphQLBundle\DependencyInjection\ContainerAwareTrait;
 
@@ -95,7 +96,11 @@ class SymfonyContainer implements ContainerInterface, ContainerAwareInterface
     {
         if (!array_key_exists($class, $this->scopedContainers)) {
             $this->scopedContainers[$class] = null !== $this->subscriberLocators && $this->subscriberLocators->has($class)
-                ? new ScopedContainer($this->subscriberLocators->get($class), $this->parameterBag)
+                ? new ScopedContainer(
+                    $this->subscriberLocators->get($class),
+                    $this->parameterBag,
+                    $this->subscriberLocators->has(CommonServiceSubscriber::class) ? $this->subscriberLocators->get(CommonServiceSubscriber::class) : null,
+                )
                 : null;
         }
 

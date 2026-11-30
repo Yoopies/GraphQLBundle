@@ -33,6 +33,10 @@ class GreetingType extends AbstractObjectType implements ServiceSubscriberInterf
                 'type'    => new StringType(),
                 'resolve' => fn ($value, array $args, ResolveInfo $info) => $info->getContainer()->get(Clock::class)->now(),
             ],
+            'common' => [
+                'type'    => new StringType(),
+                'resolve' => fn ($value, array $args, ResolveInfo $info) => $info->getContainer()->get('request_stack')::class,
+            ],
             'plain' => new StringType(),
         ]);
     }
