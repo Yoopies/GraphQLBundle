@@ -78,6 +78,14 @@ class ServiceSubscribersTest extends TestCase
         );
     }
 
+    public function testServiceMethodCanBeUsedAsResolver(): void
+    {
+        $this->assertSame(
+            ['data' => ['clock' => 'noon']],
+            $this->query('{ clock }')
+        );
+    }
+
     /**
      * @dataProvider provideLeakingQueries
      */

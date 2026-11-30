@@ -1,3 +1,14 @@
+# Upgrade to PHP 8.4
+
+## Dependencies
+
+- `php`: `>=8.2` → `>=8.4`
+- `youshido/graphql`: `^2.2` → `^2.2 || ^3.0`
+- `symfony/framework-bundle`, `symfony/security-core` and `psr/log` are now declared as runtime requirements:
+  the bundle already used them without requiring them
+
+No API change: projects still on PHP 8.2 or 8.3 must stay on v3.x.
+
 # Upgrade to Symfony ^6.4 || ^7.0
 
 ## Dependencies

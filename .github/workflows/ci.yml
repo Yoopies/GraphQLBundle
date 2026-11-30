@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [master, 'upgrade/**']
+  pull_request:
+
+jobs:
+  tests:
+    name: PHPUnit (PHP ${{ matrix.php }}, Symfony ${{ matrix.symfony }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+        symfony: ['6.4.*', '7.*']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: json
+          coverage: none
+
+      - name: Restrict Symfony version
+        env:
+          SYMFONY: ${{ matrix.symfony }}
+        run: |
+          composer require --no-update $(php -r '
+            foreach (array_keys(json_decode(file_get_contents("composer.json"), true)["require"]) as $package) {
+                if (str_starts_with($package, "symfony/") && "symfony/service-contracts" !== $package) {
+                    echo $package, ":", getenv("SYMFONY"), " ";
+                }
+            }')
+
+      - name: Install dependencies
+        run: composer update --prefer-dist --no-interaction --no-progress
+
+      - name: Run tests
+        run: vendor/bin/phpunit
