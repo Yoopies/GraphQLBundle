@@ -30,8 +30,8 @@ class Processor extends BaseProcessor
 
     private ?SecurityManagerInterface $securityManager = null;
 
-    /** @var \WeakMap<FieldInterface, class-string|false>|null */
-    private ?\WeakMap $resolverClasses = null;
+    /** @var \WeakMap<FieldInterface, object|false>|null */
+    private ?\WeakMap $resolverOwners = null;
 
     /**
      * Constructor.
@@ -94,17 +94,25 @@ class Processor extends BaseProcessor
         $container = $this->executionContext->getContainer();
 
         // Resolvers declared by a service subscriber only see the services it subscribed to
-        $resolverClass = $this->getResolverClass($field);
-        if (null !== $resolverClass && null !== $scopedContainer = $this->getScopedContainer($container, $resolverClass)) {
+        $resolverOwner   = $this->getResolverOwner($field);
+        $scopedContainer = null !== $resolverOwner ? $this->getScopedContainer($container, $resolverOwner::class) : null;
+        if (null !== $scopedContainer) {
             $resolveInfo->setContainer($scopedContainer);
+
+            // A trait cannot implement ContainerAwareInterface: subscribers only need the method
+            if (method_exists($resolverOwner, 'setContainer')) {
+                $resolverOwner->setContainer($scopedContainer);
+            }
         }
 
         // Also check the legacy Symfony interface (removed in Symfony 7.0) by name for BC
-        if ($field instanceof ContainerAwareInterface
-            || in_array('Symfony\Component\DependencyInjection\ContainerAwareInterface', class_implements($field), true)
-        ) {
-            /** @var $field ContainerAwareInterface */
-            $field->setContainer($this->getScopedContainer($container, $field::class) ?? $container->getSymfonyContainer());
+        if ($field !== $resolverOwner || null === $scopedContainer) {
+            if ($field instanceof ContainerAwareInterface
+                || in_array('Symfony\Component\DependencyInjection\ContainerAwareInterface', class_implements($field), true)
+            ) {
+                /** @var $field ContainerAwareInterface */
+                $field->setContainer($this->getScopedContainer($container, $field::class) ?? $container->getSymfonyContainer());
+            }
         }
 
         // Read from the raw config: a "['@service', 'method']" reference is not a PHP callable
@@ -156,15 +164,15 @@ class Processor extends BaseProcessor
     }
 
     /**
-     * Returns the class declaring the resolver of the given field: the field
+     * Returns the object declaring the resolver of the given field: the field
      * itself when it has a resolve() method, the type (or field) in which the
      * resolve closure of an inline field has been written otherwise.
      */
-    private function getResolverClass(FieldInterface $field): ?string
+    private function getResolverOwner(FieldInterface $field): ?object
     {
-        $this->resolverClasses ??= new \WeakMap();
+        $this->resolverOwners ??= new \WeakMap();
 
-        if (!isset($this->resolverClasses[$field])) {
+        if (!isset($this->resolverOwners[$field])) {
             $resolveFunc = $field instanceof AbstractField ? $field->getConfig()->get('resolve') : null;
 
             if ($resolveFunc instanceof \Closure) {
@@ -178,10 +186,10 @@ class Processor extends BaseProcessor
             }
 
             // false is stored for resolvers without owner, as isset() does not tell null apart
-            $this->resolverClasses[$field] = null !== $owner ? $owner::class : false;
+            $this->resolverOwners[$field] = $owner ?? false;
         }
 
-        return $this->resolverClasses[$field] ?: null;
+        return $this->resolverOwners[$field] ?: null;
     }
 
     private function getScopedContainer(mixed $container, string $class): ?ScopedContainer

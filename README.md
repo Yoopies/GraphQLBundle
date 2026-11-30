@@ -152,6 +152,15 @@ class RootDirField extends AbstractContainerAwareField implements ServiceSubscri
 }
 ```
 
+Like Symfony controllers, every subscriber also gets a set of common services without declaring them: `router`,
+`request_stack`, `http_kernel`, `serializer`, `security.authorization_checker`, `twig`, `form.factory`,
+`security.token_storage`, `security.csrf.token_manager`, `parameter_bag` and `web_link.http_header_serializer`
+(the list of `AbstractController::getSubscribedServices()`, each one being available only if it exists in the application).
+
+A subscriber which is not an `AbstractContainerAwareField` also receives the restricted container when it has a
+`setContainer()` method, for instance through `Youshido\GraphQLBundle\DependencyInjection\ContainerAwareTrait`. It
+lets a trait shared by fields and types use `$this->container`.
+
 In a type, resolvers written as non-static closures get the restricted container from `$info->getContainer()`.
 Classes which do not implement the interface keep receiving the whole container.
 
