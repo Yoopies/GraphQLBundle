@@ -28,11 +28,7 @@ class Processor extends BaseProcessor
     /** @var  LoggerInterface */
     private $logger;
 
-    /** @var  SecurityManagerInterface */
-    private $securityManager;
-
-    /** @var EventDispatcherInterface */
-    private $eventDispatcher;
+    private ?SecurityManagerInterface $securityManager = null;
 
     /** @var \WeakMap<FieldInterface, class-string|false>|null */
     private ?\WeakMap $resolverClasses = null;
@@ -43,10 +39,9 @@ class Processor extends BaseProcessor
      * @param ExecutionContextInterface $executionContext
      * @param EventDispatcherInterface $eventDispatcher
      */
-    public function __construct(ExecutionContextInterface $executionContext, EventDispatcherInterface $eventDispatcher)
+    public function __construct(ExecutionContextInterface $executionContext, private readonly EventDispatcherInterface $eventDispatcher)
     {
         $this->executionContext = $executionContext;
-        $this->eventDispatcher = $eventDispatcher;
 
         parent::__construct($executionContext->getSchema());
     }
@@ -79,7 +74,8 @@ class Processor extends BaseProcessor
         return parent::resolveQuery($query);
     }
 
-    private function dispatchResolveEvent(ResolveEvent $event, $name){
+    private function dispatchResolveEvent(ResolveEvent $event, $name)
+    {
         $this->eventDispatcher->dispatch($event, $name);
     }
 
@@ -159,7 +155,6 @@ class Processor extends BaseProcessor
         }
     }
 
-
     /**
      * Returns the class declaring the resolver of the given field: the field
      * itself when it has a resolve() method, the type (or field) in which the
@@ -173,7 +168,7 @@ class Processor extends BaseProcessor
             $resolveFunc = $field instanceof AbstractField ? $field->getConfig()->get('resolve') : null;
 
             if ($resolveFunc instanceof \Closure) {
-                $owner = (new \ReflectionFunction($resolveFunc))->getClosureThis();
+                $owner = new \ReflectionFunction($resolveFunc)->getClosureThis();
             } elseif (is_array($resolveFunc) && is_object($resolveFunc[0] ?? null)) {
                 $owner = $resolveFunc[0];
             } elseif (null === $resolveFunc && !$field instanceof Field) {
@@ -196,7 +191,7 @@ class Processor extends BaseProcessor
 
     private function isServiceReference($resolveFunc)
     {
-        return is_array($resolveFunc) && count($resolveFunc) == 2 && is_string($resolveFunc[0]) && strpos($resolveFunc[0], '@') === 0;
+        return is_array($resolveFunc) && count($resolveFunc) === 2 && is_string($resolveFunc[0]) && str_starts_with($resolveFunc[0], '@');
     }
 
     public function setLogger($logger = null)

@@ -7,7 +7,6 @@
 
 namespace Youshido\GraphQLBundle\Security\Voter;
 
-
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 use Youshido\GraphQLBundle\Security\Manager\SecurityManagerInterface;
@@ -16,14 +15,14 @@ abstract class AbstractListVoter extends Voter
 {
 
     /** @var string[] */
-    private $list = [];
+    private array $list = [];
 
     /** @var bool */
     private $enabled = false;
 
     protected function supports(string $attribute, mixed $subject): bool
     {
-        return $this->enabled && $attribute == SecurityManagerInterface::RESOLVE_ROOT_OPERATION_ATTRIBUTE;
+        return $this->enabled && $attribute === SecurityManagerInterface::RESOLVE_ROOT_OPERATION_ATTRIBUTE;
     }
 
     protected function isLoggedInUser(TokenInterface $token)
