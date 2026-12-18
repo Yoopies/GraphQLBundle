@@ -76,6 +76,11 @@ class Processor extends BaseProcessor
 
     private function dispatchResolveEvent(ResolveEvent $event, $name)
     {
+        // Dispatched twice per resolved field: skip it when nobody listens, as tracers (dd-trace) wrap every dispatch
+        if (!$this->eventDispatcher->hasListeners($name)) {
+            return;
+        }
+
         $this->eventDispatcher->dispatch($event, $name);
     }
 
